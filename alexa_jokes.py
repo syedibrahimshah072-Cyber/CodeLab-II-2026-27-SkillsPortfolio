@@ -69,17 +69,32 @@ class JokeDeck:
         self._last = joke
         self.position += 1
         return joke
+    # Widgets
+class HoverButton(tk.Button):
+    """A flat button that lightens on hover and dims when disabled."""
 
+    STYLES = {
+        "primary": (Theme.GOLD, Theme.GOLD_HOVER, Theme.DARK_TEXT),
+        "secondary": (Theme.ACCENT, Theme.ACCENT_HOVER, Theme.TEXT),
+        "ghost": (Theme.PANEL, Theme.BORDER, Theme.MUTED),
+    }
 
-def main() -> None:
-    # Temporary console test: the window (GUI) replaces this on day 2
-    jokes = load_jokes(JOKES_FILE)
-    deck = JokeDeck(jokes)
-    print(f"Loaded {deck.total} jokes from {JOKES_FILE.name}")
-    joke = deck.draw()
-    print(joke.setup)
-    print(joke.punchline)
+    def __init__(self, parent: tk.Misc, text: str, command: Callable[[], None],
+                 style: str, font: tkfont.Font, width: int = 20) -> None:
+        self._normal, self._hover, foreground = self.STYLES[style]
+        super().__init__(
+            parent, text=text, command=command, width=width, font=font,
+            bg=self._normal, fg=foreground, activebackground=self._hover,
+            activeforeground=foreground, disabledforeground=Theme.MUTED,
+            relief="flat", bd=0, pady=11, cursor="hand2",
+        )
+        self.bind("<Enter>", lambda _e: self._paint(self._hover))
+        self.bind("<Leave>", lambda _e: self._paint(self._normal))
 
+    def _paint(self, colour: str) -> None:
+        if str(self["state"]) == "normal":
+            self.config(bg=colour)
 
-if __name__ == "__main__":
-    main()
+    def set_enabled(self, enabled: bool) -> None:
+        self.config(state="normal" if enabled else "disabled", bg=self._normal,
+                    cursor="hand2" if enabled else "arrow")
