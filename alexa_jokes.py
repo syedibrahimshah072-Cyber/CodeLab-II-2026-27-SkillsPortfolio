@@ -1,31 +1,28 @@
-# Day 1: Core data structures, joke file loader, and non-repeating deck
-
 import random
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-JOKES_FILE = Path(__file__).resolve().parent / "randomJokes.txt"
-PREFERRED_FONTS = ("Segoe UI", "SF Pro Text", "Helvetica Neue", "Helvetica", "Arial")
-TYPING_DELAY_MS = 22  # speed of the punchline typewriter reveal
+JOKE_FILE_NAMES = {"randomjokes.txt", "alexajokes.txt", "jokes.txt"}
 
 
-# Color palette for the application
-class Theme:
-    # Every color used by the app in one place
-    BACKGROUND = "#1a0a10"
-    PANEL = "#2b121c"
-    BORDER = "#4a2030"
-    ACCENT = "#8c2a45"
-    ACCENT_HOVER = "#a8365a"
-    GOLD = "#e8c07a"
-    GOLD_HOVER = "#f3d296"
-    TEXT = "#f6e9ec"
-    MUTED = "#b98f9b"
-    DARK_TEXT = "#2a0f18"
+def find_jokes_file() -> Path:
+    """Look for the jokes file in this folder and its subfolders (then the parent folder)."""
+    base = Path(__file__).resolve().parent
+    for folder in (base, base.parent):
+        files = sorted(folder.rglob("*.txt"))
+        for file in files:   # exact known names first (ignoring case, spaces and underscores)
+            if file.name.lower().replace(" ", "").replace("_", "") in JOKE_FILE_NAMES:
+                return file
+        for file in files:   # otherwise any text file with "joke" in its name
+            if "joke" in file.name.lower():
+                return file
+    return base / "randomJokes.txt"
 
 
-# Joke data and deck management
+JOKES_FILE = find_jokes_file()
+
+
 @dataclass(frozen=True)
 class Joke:
     setup: str
@@ -33,23 +30,24 @@ class Joke:
 
 
 def load_jokes(path: Path) -> list[Joke]:
-    # Read jokes from a text file, skipping any line without a question mark
+    """Read jokes from a text file, quietly skipping any line that isn't one."""
     jokes: list[Joke] = []
-    with path.open("r", encoding="utf-8") as file:
+    with path.open("r", encoding="utf-8-sig") as file:
         for raw_line in file:
             line = raw_line.strip()
             question_mark = line.find("?")
             if question_mark == -1:
                 continue
             setup = line[: question_mark + 1].strip()
-            punchline = line[question_mark + 1 :].strip()
+            punchline = line[question_mark + 1:].strip()
             if setup and punchline:
                 jokes.append(Joke(setup, punchline))
     return jokes
 
 
 class JokeDeck:
-    # Deals jokes in random order without repeating until every one has been seen
+    """Deals jokes in random order without repeating until every one has been seen."""
+
     def __init__(self, jokes: list[Joke]) -> None:
         self._jokes = list(jokes)
         self._queue: list[Joke] = []
@@ -63,7 +61,7 @@ class JokeDeck:
     def draw(self) -> Joke:
         if not self._queue:
             self._queue = random.sample(self._jokes, k=len(self._jokes))
-            # Avoid starting a fresh shuffle with the joke just told
+            # Don't let a fresh shuffle start with the joke we just told
             if len(self._queue) > 1 and self._queue[-1] == self._last:
                 self._queue[0], self._queue[-1] = self._queue[-1], self._queue[0]
             self.position = 0
@@ -73,6 +71,15 @@ class JokeDeck:
         return joke
 
 
+def main() -> None:
+    # Temporary console test: the window (GUI) replaces this on day 2
+    jokes = load_jokes(JOKES_FILE)
+    deck = JokeDeck(jokes)
+    print(f"Loaded {deck.total} jokes from {JOKES_FILE.name}")
+    joke = deck.draw()
+    print(joke.setup)
+    print(joke.punchline)
+
+
 if __name__ == "__main__":
-    loaded = load_jokes(JOKES_FILE)
-    print(f"Loaded {len(loaded)} jokes from {JOKES_FILE.name}")
+    main()
