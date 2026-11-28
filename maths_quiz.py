@@ -61,7 +61,7 @@ class MathsQuiz:  # holds quiz state and screens
         button.bind("<Leave>", lambda e: button.config(bg=ACCENT))  # restore color on leave
         return button
 
-    # Menu screen layout
+    # ---------------- MENU ----------------
     def displayMenu(self):  # render difficulty selection screen
         self.clearFrame()  # wipe previous view
 
@@ -84,13 +84,13 @@ class MathsQuiz:  # holds quiz state and screens
         for text, level in options:  # create one button per level
             self.makeButton(menu, text, lambda l=level: self.startQuiz(l)).pack(pady=8)
 
-    def startQuiz(self, level):  # placeholder until day 2 question loop is added
+    # ---------------- QUIZ LOGIC ----------------
+    def startQuiz(self, level):  # reset state and begin quiz
         self.level = level  # remember chosen difficulty
         self.score = 0  # reset score
         self.question_number = 0  # reset question counter
+        self.nextQuestion()  # show first question
 
-
-if __name__ == "__main__":  # run only when executed directly
-    root = tk.Tk()  # create main window
-    app = MathsQuiz(root)  # build the quiz
-    root.mainloop()  # start the event loop
+    def randomInt(self):  # random number based on difficulty
+        if self.level == 1:
+            return random.randint(0, 9)  # single digit
