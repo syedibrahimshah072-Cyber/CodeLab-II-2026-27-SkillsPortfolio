@@ -1,8 +1,7 @@
-# Day 1: Student data model, file loading, and score query helpers
-
 import os
 import sys
 from dataclasses import dataclass, field
+from tkinter import ttk, messagebox
 
 TOTAL_MARKS = 160
 
@@ -94,16 +93,3 @@ def highestStudent(students):
 def lowestStudent(students):
     # Return the student with the lowest total score
     return min(students, key=lambda s: s.total) if students else None
-
-
-DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studentMarks.txt")
-
-
-if __name__ == "__main__":
-    # Verify data loading from the terminal on day 1
-    try:
-        loaded = loadStudents(DATA_FILE)
-        print(f"Loaded {len(loaded)} students | Class average: {averagePercentage(loaded):.1f}%")
-    except FileNotFoundError:
-        print("studentMarks.txt not found next to script.")
-        sys.exit(1)
