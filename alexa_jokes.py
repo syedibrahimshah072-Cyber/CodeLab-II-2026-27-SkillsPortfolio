@@ -1,7 +1,110 @@
 import random
+import tkinter as tk
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from tkinter import font as tkfont
+from tkinter import messagebox
+from typing import Callable, Optional
+
+JOKES_FILE = Path(__file__).resolve().parent / "randomJokes.txt"
+PREFERRED_FONTS = ("Segoe UI", "SF Pro Text", "Helvetica Neue", "Helvetica", "Arial")
+TYPING_DELAY_MS = 22   # speed of the punchline "typewriter" reveal
+
+
+# Look and feel
+class Theme:
+    """Every colour used by the app, in one place."""
+
+    BACKGROUND = "#1a0a10"
+    PANEL = "#2b121c"
+    BORDER = "#4a2030"
+    ACCENT = "#8c2a45"
+    ACCENT_HOVER = "#a8365a"
+    GOLD = "#e8c07a"
+    GOLD_HOVER = "#f3d296"
+    TEXT = "#f6e9ec"
+    MUTED = "#b98f9b"
+    DARK_TEXT = "#2a0f18"
+
+
+# Data
+@dataclass(frozen=True)
+class Joke:
+    setup: str
+    punchline: str
+
+
+def load_jokes(path: Path) -> list[Joke]:
+    """Read jokes from a text file, quietly skipping any line that isn't one."""
+    jokes: list[Joke] = []
+    with path.open("r", encoding="utf-8") as file:
+        for raw_line in file:
+            line = raw_line.strip()
+            question_mark = line.find("?")
+            if question_mark == -1:
+                continue
+            setup = line[: question_mark + 1].strip()
+            punchline = line[question_mark + 1:].strip()
+            if setup and punchline:
+                jokes.append(Joke(setup, punchline))
+    return jokes
+
+
+class JokeDeck:
+    """Deals jokes in random order without repeating until every one has been seen."""
+
+    def __init__(self, jokes: list[Joke]) -> None:
+        self._jokes = list(jokes)
+        self._queue: list[Joke] = []
+        self._last: Optional[Joke] = None
+        self.position = 0
+
+    @property
+    def total(self) -> int:
+        return len(self._jokes)
+
+    def draw(self) -> Joke:
+        if not self._queue:
+            self._queue = random.sample(self._jokes, k=len(self._jokes))
+            # Don't let a fresh shuffle start with the joke we just told
+            if len(self._queue) > 1 and self._queue[-1] == self._last:
+                self._queue[0], self._queue[-1] = self._queue[-1], self._queue[0]
+            self.position = 0
+        joke = self._queue.pop()
+        self._last = joke
+        self.position += 1
+        return joke
+
+
+# Widgets
+class HoverButton(tk.Button):
+    """A flat button that lightens on hover and dims when disabled."""
+
+    STYLES = {
+        "primary": (Theme.GOLD, Theme.GOLD_HOVER, Theme.DARK_TEXT),
+        "secondary": (Theme.ACCENT, Theme.ACCENT_HOVER, Theme.TEXT),
+        "ghost": (Theme.PANEL, Theme.BORDER, Theme.MUTED),
+    }
+
+    def __init__(self, parent: tk.Misc, text: str, command: Callable[[], None],
+                 style: str, font: tkfont.Font, width: int = 20) -> None:
+        self._normal, self._hover, foreground = self.STYLES[style]
+        super().__init__(
+            parent, text=text, command=command, width=width, font=font,
+            bg=self._normal, fg=foreground, activebackground=self._hover,
+            activeforeground=foreground, disabledforeground=Theme.MUTED,
+            relief="flat", bd=0, pady=11, cursor="hand2",
+        )
+        self.bind("<Enter>", lambda _e: self._paint(self._hover))
+        self.bind("<Leave>", lambda _e: self._paint(self._normal))
+
+    def _paint(self, colour: str) -> None:
+        if str(self["state"]) == "normal":
+            self.config(bg=colour)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self.config(state="normal" if enabled else "disabled", bg=self._normal,
+                    cursor="hand2" if enabled else "arrow")
 
 JOKE_FILE_NAMES = {"randomjokes.txt", "alexajokes.txt", "jokes.txt"}
 
@@ -98,7 +201,7 @@ class HoverButton(tk.Button):
     def set_enabled(self, enabled: bool) -> None:
         self.config(state="normal" if enabled else "disabled", bg=self._normal,
                     cursor="hand2" if enabled else "arrow")
-        # Application
+    # Application
 class AlexaJokeApp:
     WINDOW_SIZE = (780, 560)
     PLACEHOLDER = "Ready when you are. Reveal the punchline to find out."
@@ -207,3 +310,34 @@ class AlexaJokeApp:
         self.root.bind("<Return>", lambda _e: self.tell_joke())
         self.root.bind("<space>", lambda _e: self.reveal_punchline())
         self.root.bind("<Escape>", lambda _e: self.root.destroy())
+
+    def tell_joke(self) -> None:
+        self._stop_typing()
+        self.current = self.deck.draw()
+
+        self.setup_label.config(text=self.current.setup)
+        self.punchline_label.config(text=self.PLACEHOLDER, font=self.fonts["placeholder"],
+                                    fg=Theme.MUTED)
+        self.counter_label.config(text=f"Joke {self.deck.position} of {self.deck.total}")
+        self.tell_button.config(text="Next joke")
+        self.reveal_button.set_enabled(True)
+
+    def reveal_punchline(self) -> None:
+        if self.current is None or str(self.reveal_button["state"]) != "normal":
+            return
+        self.reveal_button.set_enabled(False)
+        self.punchline_label.config(font=self.fonts["punchline"], fg=Theme.GOLD, text="")
+        self._type_out(self.current.punchline)
+
+    def _type_out(self, text: str, shown: int = 0) -> None:
+        """Print the punchline one letter at a time for a little drama."""
+        self.punchline_label.config(text=text[:shown])
+        if shown < len(text):
+            self._typing_job = self.root.after(TYPING_DELAY_MS, self._type_out, text, shown + 1)
+        else:
+            self._typing_job = None
+
+    def _stop_typing(self) -> None:
+        if self._typing_job is not None:
+            self.root.after_cancel(self._typing_job)
+            self._typing_job = None
