@@ -98,3 +98,112 @@ class HoverButton(tk.Button):
     def set_enabled(self, enabled: bool) -> None:
         self.config(state="normal" if enabled else "disabled", bg=self._normal,
                     cursor="hand2" if enabled else "arrow")
+        # Application
+class AlexaJokeApp:
+    WINDOW_SIZE = (780, 560)
+    PLACEHOLDER = "Ready when you are. Reveal the punchline to find out."
+
+    def __init__(self, root: tk.Tk, jokes: list[Joke]) -> None:
+        self.root = root
+        self.deck = JokeDeck(jokes)
+        self.current: Optional[Joke] = None
+        self._typing_job: Optional[str] = None
+
+        self._configure_window()
+        self._create_fonts()
+        self._build_header()
+        self._build_card()
+        self._build_controls()
+        self._build_footer()
+        self._bind_shortcuts()
+
+    def _configure_window(self) -> None:
+        width, height = self.WINDOW_SIZE
+        x = (self.root.winfo_screenwidth() - width) // 2
+        y = (self.root.winfo_screenheight() - height) // 3
+        self.root.title("Alexa Joke Time")
+        self.root.geometry(f"{width}x{height}+{x}+{y}")
+        self.root.configure(bg=Theme.BACKGROUND)
+        self.root.resizable(False, False)
+
+    def _create_fonts(self) -> None:
+        installed = set(tkfont.families(self.root))
+        family = next((f for f in PREFERRED_FONTS if f in installed), "TkDefaultFont")
+        self.fonts = {
+            "title": tkfont.Font(family=family, size=28, weight="bold"),
+            "subtitle": tkfont.Font(family=family, size=11),
+            "tag": tkfont.Font(family=family, size=9, weight="bold"),
+            "joke": tkfont.Font(family=family, size=18),
+            "punchline": tkfont.Font(family=family, size=18, weight="bold"),
+            "placeholder": tkfont.Font(family=family, size=14, slant="italic"),
+            "button": tkfont.Font(family=family, size=11, weight="bold"),
+            "small": tkfont.Font(family=family, size=9),
+        }
+
+    def _build_header(self) -> None:
+        header = tk.Frame(self.root, bg=Theme.BACKGROUND)
+        header.pack(fill="x", padx=40, pady=(32, 18))
+        tk.Label(header, text="Alexa Joke Time", font=self.fonts["title"],
+                 bg=Theme.BACKGROUND, fg=Theme.TEXT).pack(anchor="w")
+        tk.Label(header, text=f"{self.deck.total} hand-picked jokes. No repeats until you've heard them all.",
+                 font=self.fonts["subtitle"], bg=Theme.BACKGROUND,
+                 fg=Theme.MUTED).pack(anchor="w", pady=(2, 0))
+
+    def _build_card(self) -> None:
+        outline = tk.Frame(self.root, bg=Theme.BORDER, padx=1, pady=1)
+        outline.pack(fill="x", padx=40)
+        card = tk.Frame(outline, bg=Theme.PANEL)
+        card.pack(fill="both")
+
+        tk.Frame(card, bg=Theme.GOLD, width=5).pack(side="left", fill="y")
+        body = tk.Frame(card, bg=Theme.PANEL)
+        body.pack(side="left", fill="both", expand=True, padx=28, pady=22)
+
+        # Top row: section tag + joke counter
+        top = tk.Frame(body, bg=Theme.PANEL)
+        top.pack(fill="x")
+        tk.Label(top, text="THE SET-UP", font=self.fonts["tag"],
+                 bg=Theme.PANEL, fg=Theme.GOLD).pack(side="left")
+        self.counter_label = tk.Label(top, text="", font=self.fonts["small"],
+                                      bg=Theme.PANEL, fg=Theme.MUTED)
+        self.counter_label.pack(side="right")
+
+        self.setup_label = tk.Label(
+            body, text="Press the button and I'll tell you a joke.",
+            font=self.fonts["joke"], bg=Theme.PANEL, fg=Theme.TEXT,
+            wraplength=620, justify="left", anchor="nw", height=3)
+        self.setup_label.pack(fill="x", pady=(8, 10))
+
+        tk.Frame(body, bg=Theme.BORDER, height=1).pack(fill="x", pady=(0, 14))
+
+        tk.Label(body, text="THE PUNCHLINE", font=self.fonts["tag"],
+                 bg=Theme.PANEL, fg=Theme.GOLD).pack(anchor="w")
+        self.punchline_label = tk.Label(
+            body, text="", font=self.fonts["placeholder"], bg=Theme.PANEL,
+            fg=Theme.MUTED, wraplength=620, justify="left", anchor="nw", height=3)
+        self.punchline_label.pack(fill="x", pady=(8, 0))
+
+    def _build_controls(self) -> None:
+        controls = tk.Frame(self.root, bg=Theme.BACKGROUND)
+        controls.pack(pady=26)
+
+        self.tell_button = HoverButton(controls, "Alexa, tell me a joke", self.tell_joke,
+                                       "primary", self.fonts["button"], width=22)
+        self.reveal_button = HoverButton(controls, "Reveal punchline", self.reveal_punchline,
+                                         "secondary", self.fonts["button"], width=18)
+        self.quit_button = HoverButton(controls, "Quit", self.root.destroy,
+                                       "ghost", self.fonts["button"], width=10)
+
+        for column, button in enumerate((self.tell_button, self.reveal_button, self.quit_button)):
+            button.grid(row=0, column=column, padx=7)
+        self.reveal_button.set_enabled(False)
+
+    def _build_footer(self) -> None:
+        tk.Label(self.root, text="Enter  New joke     ·     Space  Reveal     ·     Esc  Quit",
+                 font=self.fonts["small"], bg=Theme.BACKGROUND,
+                 fg=Theme.MUTED).pack(side="bottom", pady=(0, 18))
+
+    def _bind_shortcuts(self) -> None:
+        self.root.bind("<Return>", lambda _e: self.tell_joke())
+        self.root.bind("<space>", lambda _e: self.reveal_punchline())
+        self.root.bind("<Escape>", lambda _e: self.root.destroy())
