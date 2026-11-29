@@ -93,3 +93,86 @@ def highestStudent(students):
 def lowestStudent(students):
     # Return the student with the lowest total score
     return min(students, key=lambda s: s.total) if students else None
+FONT = "Century Gothic"
+BG = "#06201F"
+PANEL = "#0E3B3A"
+SIDEBAR = "#041615"
+ACCENT = "#1F8A82"
+ACCENT_HOVER = "#2AB0A6"
+TEXT = "#E3F6F4"
+MUTED = "#8DB8B4"
+GOLD = "#E8C468"
+
+
+class StudentApp(tk.Tk):
+    def __init__(self, students):
+        super().__init__()
+        self.students = students
+        self.title("Student Manager")
+        self.geometry("960x600")
+        self.minsize(860, 520)
+        self.configure(bg=BG)
+        self.configureStyles()
+        self.buildLayout()
+        self.showAll()
+
+    def configureStyles(self):
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure(
+            "Treeview",
+            background=PANEL,
+            fieldbackground=PANEL,
+            foreground=TEXT,
+            rowheight=30,
+            borderwidth=0,
+            font=(FONT, 10),
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=ACCENT,
+            foreground=TEXT,
+            font=(FONT, 10, "bold"),
+            borderwidth=0,
+            relief="flat",
+        )
+        style.map("Treeview", background=[("selected", ACCENT)])
+        style.map("Treeview.Heading", background=[("active", ACCENT_HOVER)])
+
+    def makeButton(self, parent, text, command, width=22):
+        return tk.Button(
+            parent,
+            text=text,
+            command=command,
+            width=width,
+            font=(FONT, 11, "bold"),
+            bg=ACCENT,
+            fg=TEXT,
+            activebackground=ACCENT_HOVER,
+            activeforeground=TEXT,
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            pady=9,
+        )
+
+    def buildLayout(self):
+        sidebar = tk.Frame(self, bg=SIDEBAR, padx=18, pady=22)
+        sidebar.pack(side="left", fill="y")
+        tk.Label(sidebar, text="STUDENT", font=(FONT, 18, "bold"), bg=SIDEBAR, fg=GOLD).pack(anchor="w")
+        tk.Label(sidebar, text="MANAGER", font=(FONT, 18, "bold"), bg=SIDEBAR, fg=TEXT).pack(anchor="w", pady=(0, 22))
+        self.makeButton(sidebar, "View All Records", self.showAll).pack(pady=6)
+        self.makeButton(sidebar, "Individual Record", self.showIndividual).pack(pady=6)
+        self.makeButton(sidebar, "Highest Score", self.showHighest).pack(pady=6)
+        self.makeButton(sidebar, "Lowest Score", self.showLowest).pack(pady=6)
+        self.makeButton(sidebar, "Quit", self.destroy).pack(side="bottom", pady=6)
+
+        self.content = tk.Frame(self, bg=BG, padx=26, pady=22)
+        self.content.pack(side="left", fill="both", expand=True)
+
+    def clearContent(self):
+        for widget in self.content.winfo_children():
+            widget.destroy()
+
+    def heading(self, text):
+        tk.Label(self.content, text=text, font=(FONT, 20, "bold"), bg=BG, fg=TEXT).pack(anchor="w", pady=(0, 14))
