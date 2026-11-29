@@ -341,3 +341,28 @@ class AlexaJokeApp:
         if self._typing_job is not None:
             self.root.after_cancel(self._typing_job)
             self._typing_job = None
+            # Entry point
+def main() -> None:
+    root = tk.Tk()
+    try:
+        jokes = load_jokes(JOKES_FILE)
+    except FileNotFoundError:
+        messagebox.showerror("File not found", f"Could not find the jokes file:\n{JOKES_FILE}")
+        root.destroy()
+        return
+    except (OSError, UnicodeDecodeError) as problem:
+        messagebox.showerror("Couldn't read jokes", str(problem))
+        root.destroy()
+        return
+
+    if not jokes:
+        messagebox.showerror("No jokes", f"{JOKES_FILE.name} doesn't contain any valid jokes.")
+        root.destroy()
+        return
+
+    AlexaJokeApp(root, jokes)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
